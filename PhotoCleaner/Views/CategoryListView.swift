@@ -22,6 +22,8 @@ struct CategoryListView: View {
     @EnvironmentObject private var lm: LanguageManager
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var usage: UsageTracker
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var ringSize = 88.0
     @State private var topTab: TopTab = .unsorted
     @State private var tabBarItem: TabBarItem = .organize
     @State private var toast: ToastInfo?
@@ -53,14 +55,6 @@ struct CategoryListView: View {
                         .frame(maxWidth: 1200)
                         .frame(maxWidth: .infinity)
 
-                        if library.authorizationStatus == .limited {
-                            LimitedPhotoAccessNotice()
-                                .padding(.horizontal, 20)
-                                .padding(.bottom, 10)
-                                .frame(maxWidth: 1200)
-                                .frame(maxWidth: .infinity)
-                        }
-
                         // 内容区
                         Group {
                             switch topTab {
@@ -71,22 +65,22 @@ struct CategoryListView: View {
                         .transition(.opacity)
                     }
 
-                    FloatingTabBar(selected: tabBarItem) { item in
-                        handleTabBarTap(item)
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(maxWidth: 560)
-                    .padding(.bottom, 8)
-
                     if topTab == .unsorted && showsAllMonthBuckets {
                         backToTopButton
                             .padding(.trailing, 22)
-                            .padding(.bottom, 94)
+                            .padding(.bottom, 16)
                     }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    FloatingTabBar(selected: tabBarItem, onTap: handleTabBarTap)
+                        .padding(.horizontal, 18)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                 }
             }
             .toast($toast)
-            
+
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PhotoCategory.self) { category in
                 SwipeReviewView(category: category)
@@ -139,16 +133,19 @@ struct CategoryListView: View {
 
     /// 宽窗口并排展示整理入口与时间线，窄窗口按顺序排列。
     private func unsortedScroll(width: CGFloat) -> some View {
-        let isWide = width >= 640
+        let isWide = width >= 640 && !typeSize.isAccessibilitySize
         let layout = isWide
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 28))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
         return ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 28) {
                     Color.clear
                         .frame(height: 0)
                         .id(HomeScrollAnchor.top)
+                    if library.authorizationStatus == .limited {
+                        LimitedPhotoAccessNotice()
+                    }
                     layout {
                         VStack(alignment: .leading, spacing: 24) {
                             heroStorageCard
@@ -161,7 +158,7 @@ struct CategoryListView: View {
                         monthlyTimeline
                             .frame(width: isWide ? min(360, width * 0.32) : nil)
                     }
-                    Color.clear.frame(height: 120)
+                    Color.clear.frame(height: 16)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
@@ -184,6 +181,10 @@ struct CategoryListView: View {
 
     private var albumsScroll: some View {
         ScrollView(showsIndicators: false) {
+            if library.authorizationStatus == .limited {
+                LimitedPhotoAccessNotice()
+                    .padding(.horizontal, 20)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 24)], spacing: 0) {
                 ForEach(albumRows, id: \.id) { category in
                     NavigationLink(value: category) {
@@ -192,7 +193,7 @@ struct CategoryListView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.bottom, 120)
+            .padding(.bottom, 24)
             .padding(.horizontal, 20)
             .padding(.top, 8)
             .frame(maxWidth: 1200)
@@ -234,12 +235,12 @@ struct CategoryListView: View {
 
     private var topGreetingBar: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(lm.t(greetingHello))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(AppTypography.caption)
                     .foregroundStyle(AppPalette.textSecondary)
                 Text("RollKeep")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .font(AppTypography.pageTitle)
                     .foregroundStyle(AppPalette.textPrimary)
             }
             Spacer()
@@ -257,7 +258,7 @@ struct CategoryListView: View {
                 Image(systemName: "arrow.clockwise")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppPalette.textPrimary)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(
                         Circle().fill(Color.primary.opacity(0.06))
                             .overlay(Circle().strokeBorder(.primary.opacity(0.06), lineWidth: 1))
@@ -268,6 +269,7 @@ struct CategoryListView: View {
             }
             .buttonStyle(.plain)
             .disabled(library.isLoading)
+            .accessibilityLabel(lm.t("刷新"))
             .onReceive(Timer.publish(every: 0.6, on: .main, in: .common).autoconnect()) { _ in
                 if library.isLoading {
                     refreshSpinAngle += 360
@@ -281,7 +283,7 @@ struct CategoryListView: View {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppPalette.textPrimary)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(
                         Circle().fill(Color.primary.opacity(0.06))
                             .overlay(Circle().strokeBorder(.primary.opacity(0.06), lineWidth: 1))
@@ -320,7 +322,7 @@ struct CategoryListView: View {
                 } label: {
                     VStack(spacing: 6) {
                         Text(lm.t(tab == .unsorted ? "整理" : "相簿"))
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(AppTypography.label)
                             .foregroundStyle(topTab == tab ? AppPalette.textPrimary : AppPalette.textSecondary)
                         Capsule()
                             .fill(topTab == tab ? AppPalette.brand : Color.clear)
@@ -336,7 +338,10 @@ struct CategoryListView: View {
     // MARK: - Hero 卡：可释放空间 + 环形进度
 
     private var heroStorageCard: some View {
-        ZStack {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 20))
+        return ZStack {
             // 卡片背景：跟随主题
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .fill(AppPalette.bgCardElevated(for: themeManager.current))
@@ -349,11 +354,11 @@ struct CategoryListView: View {
                         .strokeBorder(.primary.opacity(0.06), lineWidth: 1)
                 }
 
-            HStack(alignment: .center, spacing: 20) {
-                VStack(alignment: .leading, spacing: 8) {
+            layout {
+                VStack(alignment: .leading, spacing: 10) {
                     Label {
                         Text(lm.t("潜在可释放"))
-                            .font(.system(size: 13, weight: .medium))
+                            .font(AppTypography.supporting)
                     } icon: {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .bold))
@@ -361,38 +366,41 @@ struct CategoryListView: View {
                     .foregroundStyle(AppPalette.brand)
 
                     // 大字号容量
-                    HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    HStack(alignment: .lastTextBaseline, spacing: 6) {
                         Text(estimatedReleaseSize)
-                            .font(.system(size: 44, weight: .heavy, design: .rounded))
+                            .font(AppTypography.hero)
+                            .monospacedDigit()
                             .foregroundStyle(AppPalette.textPrimary)
                         Text(estimatedReleaseUnit)
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .font(AppTypography.supporting)
                             .foregroundStyle(AppPalette.textSecondary)
-                            .padding(.bottom, 4)
                     }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
 
                     // 副标
                     Text(String(format: lm.t("基于 %d 张照片估算"), suggestedCleanupCount))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(AppPalette.textTertiary)
+                        .font(AppTypography.caption)
+                        .foregroundStyle(AppPalette.textSecondary)
+                        .appParagraph()
                 }
 
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
 
                 // 环形进度
                 ZStack {
                     RingProgress(value: progressValue, lineWidth: 8)
-                    VStack(spacing: 0) {
+                    HStack(alignment: .lastTextBaseline, spacing: 1) {
                         Text("\(progressPercent)")
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(AppTypography.metric)
+                            .monospacedDigit()
                             .foregroundStyle(AppPalette.textPrimary)
                         Text("%")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(AppTypography.caption)
                             .foregroundStyle(AppPalette.textSecondary)
-                            .offset(y: -2)
                     }
                 }
-                .frame(width: 82, height: 82)
+                .frame(width: ringSize, height: ringSize)
             }
             .padding(20)
         }
@@ -419,13 +427,14 @@ struct CategoryListView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(lm.t("整理进度"))
-                            .font(.headline)
+                            .font(AppTypography.label)
                             .foregroundStyle(AppPalette.textPrimary(for: themeManager.current))
                     }
                     Text(String(format: lm.t("连续 %d 天 · 已审核 %d 张"),
                                 usage.currentStreak,
                                 usage.totalReviewedCount))
-                        .font(.caption)
+                        .font(AppTypography.caption)
+                        .appParagraph()
                         .foregroundStyle(AppPalette.textSecondary(for: themeManager.current))
                 }
 
@@ -434,7 +443,8 @@ struct CategoryListView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(ByteCountFormatter.string(fromByteCount: usage.totalFreedBytes,
                                                    countStyle: .file))
-                        .font(.subheadline.weight(.bold))
+                        .font(AppTypography.supporting.weight(.semibold))
+                        .monospacedDigit()
                         .foregroundStyle(AppPalette.textPrimary(for: themeManager.current))
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.bold))
@@ -498,14 +508,7 @@ struct CategoryListView: View {
         VStack(alignment: .leading, spacing: 12) {
             // 标题行：左侧标题 + 右侧「更多」入口
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(lm.t("智能建议"))
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(AppPalette.textPrimary)
-                    Text(lm.t("先清这些最划算"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(AppPalette.textSecondary)
-                }
+                sectionTitle(lm.t("智能建议"), subtitle: lm.t("先清这些最划算"))
                 Spacer()
                 // 「更多」按钮：点击弹出完整列表
                 Button {
@@ -514,13 +517,14 @@ struct CategoryListView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text(lm.t("更多"))
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(AppTypography.caption.weight(.semibold))
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .bold))
                     }
                     .foregroundStyle(AppPalette.brand)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
+                    .frame(minHeight: 44)
                     .background(
                         Capsule().fill(AppPalette.brand.opacity(0.14))
                     )
@@ -561,7 +565,7 @@ struct CategoryListView: View {
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing)
             )
-            .frame(width: 170)
+            .frame(width: typeSize.isAccessibilitySize ? 260 : 180)
         }
         .buttonStyle(.plain)
     }
@@ -593,7 +597,10 @@ struct CategoryListView: View {
             sectionTitle(lm.t("分类"), subtitle: nil)
 
             // 不规则网格：用两列，部分卡片高，部分卡片矮
-            HStack(alignment: .top, spacing: 12) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            layout {
                 // 左列
                 VStack(spacing: 12) {
                     bentoCard(.inferred(.selfie), height: 130, accentSymbol: "person.crop.circle")
@@ -719,15 +726,18 @@ struct CategoryListView: View {
 
     // MARK: - 通用 section title
 
+    /// 标题紧邻说明，区块之间用更大的留白表达归属。
     private func sectionTitle(_ title: String, subtitle: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .font(AppTypography.sectionTitle)
                 .foregroundStyle(AppPalette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(AppTypography.caption)
                     .foregroundStyle(AppPalette.textSecondary)
+                    .appParagraph()
             }
         }
     }
@@ -760,6 +770,7 @@ struct CategoryListView: View {
 
 private struct SuggestionCard: View {
     @EnvironmentObject private var lm: LanguageManager
+    @ScaledMetric(relativeTo: .body) private var cardHeight = 148.0
     let symbol: String
     let label: String
     let count: Int
@@ -777,17 +788,19 @@ private struct SuggestionCard: View {
                 .offset(x: 28, y: 28)
 
             VStack(alignment: .leading, spacing: 6) {
-                Spacer()
+                Spacer(minLength: 36)
                 Text(label)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(AppTypography.label)
                     .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .lastTextBaseline, spacing: 4) {
                     Text("\(count)")
-                        .font(.system(size: 28, weight: .heavy, design: .rounded))
+                        .font(AppTypography.metric)
+                        .monospacedDigit()
                         .foregroundStyle(.white)
                     Text(lm.t("张"))
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .font(AppTypography.caption)
+                        .foregroundStyle(.white.opacity(0.85))
                 }
             }
             .padding(14)
@@ -801,7 +814,7 @@ private struct SuggestionCard: View {
                 .background(Circle().fill(.white.opacity(0.18)))
                 .padding(12)
         }
-        .frame(height: 130)
+        .frame(minHeight: cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
@@ -810,6 +823,8 @@ private struct SuggestionCard: View {
 
 private struct QuickPickCard: View {
     @EnvironmentObject private var lm: LanguageManager
+    @ScaledMetric(relativeTo: .body) private var cardHeight = 120.0
+    @ScaledMetric(relativeTo: .body) private var cardWidth = 140.0
     let category: PhotoCategory
     let count: Int?
 
@@ -829,19 +844,21 @@ private struct QuickPickCard: View {
                 Spacer()
             }
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(lm.t(category.title))
-                    .font(.system(size: 16, weight: .bold))
+                    .font(AppTypography.label)
                     .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let count {
                     Text("\(count) \(lm.t("张"))")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .font(AppTypography.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.85))
                 }
             }
             .padding(12)
         }
-        .frame(width: 130, height: 110)
+        .frame(width: cardWidth, height: cardHeight)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
@@ -861,6 +878,7 @@ private struct QuickPickCard: View {
 private struct BentoCard: View {
     @EnvironmentObject private var lm: LanguageManager
     @EnvironmentObject private var themeManager: ThemeManager
+    @ScaledMetric(relativeTo: .body) private var cardScale = 1.0
     let category: PhotoCategory
     let count: Int?
     let height: CGFloat
@@ -901,22 +919,23 @@ private struct BentoCard: View {
                 Spacer(minLength: 0)
 
                 Text(lm.t(category.title))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(AppTypography.label)
                     .foregroundStyle(AppPalette.textPrimary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 HStack(alignment: .lastTextBaseline, spacing: 3) {
                     Text("\(count ?? 0)")
-                        .font(.system(size: 24, weight: .heavy, design: .rounded))
+                        .font(AppTypography.metric)
+                        .monospacedDigit()
                         .foregroundStyle(AppPalette.textPrimary)
                     Text(lm.t("张"))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(AppTypography.caption)
                         .foregroundStyle(AppPalette.textTertiary)
                 }
             }
             .padding(14)
         }
-        .frame(height: height)
+        .frame(minHeight: height * cardScale)
     }
 }
 
@@ -924,6 +943,9 @@ private struct BentoCard: View {
 
 private struct TimelineRow: View {
     @EnvironmentObject private var lm: LanguageManager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var dateWidth = 68.0
+    @ScaledMetric(relativeTo: .body) private var countWidth = 64.0
     let month: Int
     let year: Int
     let count: Int
@@ -949,34 +971,41 @@ private struct TimelineRow: View {
             .frame(width: 16)
 
             // 月份名（按当前语言本地化）
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(monthDisplay)
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .font(AppTypography.label)
                     .foregroundStyle(AppPalette.textPrimary)
-                Text("\(year)")
-                    .font(.system(size: 11, weight: .medium))
+                Text(verbatim: String(year))
+                    .font(AppTypography.caption)
+                    .monospacedDigit()
                     .foregroundStyle(AppPalette.textTertiary)
             }
-            .frame(width: 60, alignment: .leading)
+            .frame(width: typeSize.isAccessibilitySize ? nil : dateWidth, alignment: .leading)
 
             // 数量条
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.05))
-                        .frame(height: 8)
+            if typeSize.isAccessibilitySize {
+                Spacer(minLength: 8)
+            } else {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.05))
+                            .frame(height: 8)
 
-                    Capsule().fill(tint.opacity(0.85))
-                        .frame(width: max(8, geo.size.width * countRatio), height: 8)
+                        Capsule().fill(tint.opacity(0.85))
+                            .frame(width: max(8, geo.size.width * countRatio), height: 8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 12)
             }
-            .frame(height: 12)
 
             // 数量
             Text("\(count)")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .font(AppTypography.supporting.weight(.medium))
+                .monospacedDigit()
                 .foregroundStyle(AppPalette.textPrimary)
-                .frame(width: 50, alignment: .trailing)
+                .frame(minWidth: typeSize.isAccessibilitySize ? nil : countWidth, alignment: .trailing)
+                .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.vertical, 12)
     }
@@ -1018,14 +1047,15 @@ private struct AlbumRow: View {
             }
 
             Text(lm.t(category.title))
-                .font(.system(size: 16, weight: .medium))
+                .font(AppTypography.body)
                 .foregroundStyle(AppPalette.textPrimary)
 
             Spacer()
 
             if let count {
                 Text("\(count)")
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .font(AppTypography.supporting)
+                    .monospacedDigit()
                     .foregroundStyle(AppPalette.textSecondary)
             }
 

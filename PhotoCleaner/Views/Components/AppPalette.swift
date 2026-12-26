@@ -7,6 +7,33 @@
 import SwiftUI
 import UIKit
 
+/// 文字按阅读角色分级，使用系统字体以保留中英混排和动态字号支持。
+enum AppTypography {
+    static let pageTitle = Font.system(.title, design: .default).weight(.bold)
+    static let sectionTitle = Font.system(.title3, design: .default).weight(.semibold)
+    static let label = Font.headline.weight(.medium)
+    static let body = Font.body
+    static let supporting = Font.subheadline
+    static let caption = Font.footnote
+    static let hero = Font.system(.largeTitle, design: .rounded).weight(.semibold)
+    static let metric = Font.system(.title2, design: .rounded).weight(.semibold)
+}
+
+/// 多行说明保持随字号增长的行间距，让中文和英文都能自然换行。
+private struct AppParagraph: ViewModifier {
+    @ScaledMetric(relativeTo: .body) private var spacing = 4.0
+
+    /// 只增加段落内部行距，不用固定高度压缩多行文字。
+    func body(content: Content) -> some View {
+        content.lineSpacing(spacing).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    /// 为说明和正文提供一致的阅读节奏。
+    func appParagraph() -> some View { modifier(AppParagraph()) }
+}
+
 enum AppPalette {
 
     // MARK: - 主题感知颜色（系统 traitCollection 自动响应）
@@ -60,8 +87,8 @@ enum AppPalette {
     static var textTertiary: Color {
         Color(uiColor: UIColor { trait in
             trait.userInterfaceStyle == .light
-                ? UIColor(red: 0.55, green: 0.53, blue: 0.50, alpha: 1)
-                : UIColor(red: 0.40, green: 0.38, blue: 0.36, alpha: 1)
+                ? UIColor(red: 0.43, green: 0.41, blue: 0.38, alpha: 1)
+                : UIColor(red: 0.57, green: 0.54, blue: 0.51, alpha: 1)
         })
     }
 

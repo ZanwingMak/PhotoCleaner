@@ -4,6 +4,7 @@ import SwiftUI
 struct MoreAppsView: View {
     @EnvironmentObject private var lm: LanguageManager
     @EnvironmentObject private var themeManager: ThemeManager
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private let apps: [(id: String, name: String, summary: String, platform: String)] = [
         ("6784094020", "SynoMusic", "连接自己的音乐库，随时聆听。", "iPhone · iPad · Mac"),
@@ -16,16 +17,19 @@ struct MoreAppsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text(lm.t("更多独立开发的应用，欢迎看看。"))
+                    .font(AppTypography.supporting)
+                    .appParagraph()
                     .foregroundStyle(.secondary)
                 ForEach(apps, id: \.id) { app in
                     appLink(app)
                 }
                 Link(lm.t("查看开发者的所有 App"),
                      destination: URL(string: "https://apps.apple.com/developer/id6784051703")!)
+                    .font(AppTypography.supporting.weight(.medium))
                     .padding(.vertical, 12)
             }
             .padding(20)
-            .frame(maxWidth: 680)
+            .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
         .background(AppPalette.bgPrimary(for: themeManager.current))
@@ -35,20 +39,31 @@ struct MoreAppsView: View {
 
     /// 展示随应用打包的官方图标和平台说明，不执行广告或点击追踪。
     private func appLink(_ app: (id: String, name: String, summary: String, platform: String)) -> some View {
-        Link(destination: URL(string: "https://apps.apple.com/app/id\(app.id)")!) {
-            HStack(alignment: .top, spacing: 14) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        return Link(destination: URL(string: "https://apps.apple.com/app/id\(app.id)")!) {
+            layout {
                 Image("DeveloperApp\(app.id)")
                     .resizable()
                     .frame(width: 60, height: 60)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(app.name).font(.headline)
-                    Text(lm.t(app.summary)).font(.subheadline)
-                    Text(app.platform).font(.caption).foregroundStyle(.secondary)
+                    Text(app.name).font(AppTypography.label.weight(.semibold))
+                    Text(lm.t(app.summary))
+                        .font(AppTypography.supporting)
+                        .foregroundStyle(AppPalette.textSecondary)
+                        .appParagraph()
+                    Text(app.platform.replacingOccurrences(of: "Apple TV", with: "Apple\u{00A0}TV"))
+                        .font(AppTypography.caption)
+                        .foregroundStyle(AppPalette.textSecondary)
+                        .appParagraph()
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").foregroundStyle(AppPalette.brand)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "arrow.up.right")
+                    .foregroundStyle(AppPalette.brand)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(.primary)
             .padding(16)

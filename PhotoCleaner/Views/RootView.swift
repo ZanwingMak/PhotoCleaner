@@ -150,15 +150,18 @@ struct LimitedPhotoAccessNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(lm.t("当前仅可访问部分照片"))
-                .font(.subheadline.weight(.semibold))
+                .font(AppTypography.label)
             Text(lm.t("仅显示你允许访问的照片和视频，可随时调整选择。"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(AppTypography.supporting)
+                .foregroundStyle(AppPalette.textSecondary)
+                .appParagraph()
+                .frame(maxWidth: 600, alignment: .leading)
             Button {
                 showPicker = true
             } label: {
                 Label(lm.t("管理可访问的照片"), systemImage: "photo.badge.plus")
-                    .font(.subheadline)
+                    .font(AppTypography.supporting.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 32)
             }
             .buttonStyle(.bordered)

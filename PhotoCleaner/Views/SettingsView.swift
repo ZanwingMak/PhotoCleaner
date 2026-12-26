@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.systemColorScheme) private var systemScheme  // App root 注入：系统真实模式，不被任何 override 污染
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject private var library: PhotoLibraryService
     @EnvironmentObject private var themeManager: ThemeManager
     @EnvironmentObject private var lm: LanguageManager
@@ -35,7 +36,7 @@ struct SettingsView: View {
                 AppPalette.bgPrimary(for: themeManager.current).ignoresSafeArea()
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 22) {
+                    VStack(spacing: 28) {
                         brandHeader
 
                         openSourceSection
@@ -167,7 +168,8 @@ struct SettingsView: View {
                 .font(.headline)
                 .foregroundStyle(AppPalette.brand)
             Text(lm.t("全部功能免费，无使用额度限制。自愿赞助不解锁功能，也不自动续费。"))
-                .font(.subheadline)
+                .font(AppTypography.supporting)
+                .appParagraph()
                 .foregroundStyle(AppPalette.textSecondary(for: theme))
             linkRow(label: lm.t("查看源代码"), symbol: "arrow.up.right.square",
                     url: "https://github.com/ZanwingMak/PhotoCleaner")
@@ -185,7 +187,7 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 iconBubble("square.and.arrow.up", tint: .blue)
                 Text(lm.t("分享给朋友"))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -206,11 +208,11 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 iconBubble("character.bubble", tint: AppPalette.brand)
                 Text(lm.t("语言"))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
                 Spacer()
                 Text(lm.t(lm.current.title))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(AppTypography.caption)
                     .foregroundStyle(AppPalette.textSecondary(for: theme))
             }
 
@@ -224,8 +226,8 @@ struct SettingsView: View {
                         } label: {
                             let isSelected = lm.current == lang
                             Text(lm.t(lang.title))
-                                .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                                .foregroundStyle(isSelected ? .white : AppPalette.textSecondary(for: theme))
+                                .font(AppTypography.supporting.weight(isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? .black.opacity(0.85) : AppPalette.textSecondary(for: theme))
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background {
@@ -267,7 +269,7 @@ struct SettingsView: View {
                     }
                 }
                 Text(isScanning ? lm.t("正在扫描…") : lm.t("重新扫描分类"))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
                 Spacer()
                 if !isScanning {
@@ -335,10 +337,11 @@ struct SettingsView: View {
             .shadow(color: AppPalette.brand.opacity(0.5), radius: 16, x: 0, y: 8)
 
             Text("RollKeep")
-                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .font(AppTypography.pageTitle)
                 .foregroundStyle(AppPalette.textPrimary(for: theme))
             Text(lm.t("整理你的照片库，腾出存储空间"))
-                .font(.system(size: 13))
+                .font(AppTypography.supporting)
+                .appParagraph()
                 .foregroundStyle(AppPalette.textSecondary(for: theme))
         }
         .padding(.top, 16)
@@ -352,15 +355,15 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 iconBubble("paintbrush.fill", tint: AppPalette.brand)
                 Text(lm.t("主题"))
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
                 Spacer()
                 Text(lm.t(themeManager.current.title))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(AppTypography.caption)
                     .foregroundStyle(AppPalette.textSecondary(for: theme))
             }
 
-            HStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 80), spacing: 12)], spacing: 16) {
                 ForEach(AppTheme.allCases) { t in
                     Button {
                         AppHaptics.impact(.soft)
@@ -398,22 +401,25 @@ struct SettingsView: View {
 
             }
             Text(lm.t(t.title))
-                .font(.system(size: 10, weight: isSelected ? .bold : .medium))
-                .foregroundStyle(isSelected ? AppPalette.brand
+                .font(AppTypography.caption.weight(isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? AppPalette.textPrimary(for: theme)
                                             : AppPalette.textSecondary(for: theme))
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     // MARK: - 通用 section
 
+    /// 使用留白区分设置分组，标题与所属选项保持紧密。
     @ViewBuilder
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .font(AppTypography.supporting.weight(.semibold))
                 .foregroundStyle(AppPalette.textSecondary(for: theme))
                 .padding(.leading, 4)
+                .accessibilityAddTraits(.isHeader)
 
             VStack(spacing: 0) {
                 content()
@@ -438,36 +444,46 @@ struct SettingsView: View {
 
     // MARK: - 行类型
 
+    /// 保持设置名称可换行，并为无文字开关提供朗读标签。
     private func toggleRow(label: String, symbol: String, binding: Binding<Bool>) -> some View {
         HStack(spacing: 14) {
             iconBubble(symbol, tint: AppPalette.brand)
             Text(label)
-                .font(.system(size: 15, weight: .medium))
+                .font(AppTypography.body)
                 .foregroundStyle(AppPalette.textPrimary(for: theme))
-            Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
             Toggle("", isOn: binding)
                 .labelsHidden()
+                .accessibilityLabel(label)
                 .tint(AppPalette.brand)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
     }
 
+    /// 区分设置名称与数值，并保持数字等宽对齐。
     private func infoRow(label: String, symbol: String, value: String) -> some View {
-        HStack(spacing: 14) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
+        return layout {
             iconBubble(symbol, tint: AppPalette.textSecondary(for: theme))
             Text(label)
-                .font(.system(size: 15, weight: .medium))
+                .font(AppTypography.body)
                 .foregroundStyle(AppPalette.textPrimary(for: theme))
-            Spacer()
+                .fixedSize(horizontal: false, vertical: true)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             Text(value)
-                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .font(AppTypography.supporting)
+                .monospacedDigit()
                 .foregroundStyle(AppPalette.textSecondary(for: theme))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
     }
 
+    /// 展示可换行的操作名称和独立的导航提示。
     private func actionRow(label: String, symbol: String, tint: Color, action: @escaping () -> Void) -> some View {
         Button {
             AppHaptics.impact(.soft)
@@ -476,8 +492,9 @@ struct SettingsView: View {
             HStack(spacing: 14) {
                 iconBubble(symbol, tint: tint)
                 Text(label)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .bold))
@@ -490,13 +507,15 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    /// 展示官网与支持链接，使用统一的正文字号。
     private func linkRow(label: String, symbol: String, url: String) -> some View {
         Link(destination: URL(string: url) ?? URL(fileURLWithPath: "/")) {
             HStack(spacing: 14) {
                 iconBubble(symbol, tint: AppPalette.brand)
                 Text(label)
-                    .font(.system(size: 15, weight: .medium))
+                    .font(AppTypography.body)
                     .foregroundStyle(AppPalette.textPrimary(for: theme))
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Image(systemName: "arrow.up.right")
                     .font(.system(size: 12, weight: .bold))
@@ -525,7 +544,8 @@ struct SettingsView: View {
                 .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(AppPalette.textTertiary(for: theme))
             Text(lm.t("RollKeep 在本地分析照片库\n不会向开发者上传照片或照片元数据"))
-                .font(.system(size: 11))
+                .font(AppTypography.caption)
+                .appParagraph()
                 .foregroundStyle(AppPalette.textTertiary(for: theme))
                 .multilineTextAlignment(.center)
         }

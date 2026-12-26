@@ -35,51 +35,64 @@ struct CustomDialog: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: onDismiss)
 
-            // 卡片
+            ViewThatFits(in: .vertical) {
+                dialogCard
+                ScrollView {
+                    dialogCard.padding(.vertical, 24)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            .padding(.vertical, 24)
+        }
+    }
+
+    /// 弹窗优先按内容居中，大字体超出可用高度时由外层允许滚动。
+    private var dialogCard: some View {
+        VStack(spacing: 0) {
+            Text(title)
+                .font(AppTypography.label.weight(.semibold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 22)
+                .padding(.horizontal, 22)
+
+            Text(message)
+                .font(AppTypography.supporting)
+                .appParagraph()
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.top, 10)
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(height: 1)
+
+            // 按钮组
             VStack(spacing: 0) {
-                Text(title)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 22)
-                    .padding(.horizontal, 22)
+                ForEach(Array(actions.enumerated()), id: \.element.id) { idx, act in
+                    actionButton(act)
 
-                Text(message)
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 10)
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 18)
-
-                Rectangle()
-                    .fill(Color.primary.opacity(0.08))
-                    .frame(height: 1)
-
-                // 按钮组
-                VStack(spacing: 0) {
-                    ForEach(Array(actions.enumerated()), id: \.element.id) { idx, act in
-                        actionButton(act)
-
-                        if idx < actions.count - 1 {
-                            Rectangle()
-                                .fill(Color.primary.opacity(0.08))
-                                .frame(height: 1)
-                        }
+                    if idx < actions.count - 1 {
+                        Rectangle()
+                            .fill(Color.primary.opacity(0.08))
+                            .frame(height: 1)
                     }
                 }
             }
-            .background(dialogBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .shadow(color: .black.opacity(0.35), radius: 30, x: 0, y: 14)
-            .frame(maxWidth: 360)
-            .padding(.horizontal, 18)
-            .transition(.opacity.combined(with: .scale(scale: 0.96)))
         }
+        .background(dialogBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.35), radius: 30, x: 0, y: 14)
+        .frame(maxWidth: 360)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 18)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 
     /// 卡片背景：浅色 = 纯白；深色 = 透明液态玻璃
@@ -104,10 +117,12 @@ struct CustomDialog: View {
             act.action()
         } label: {
             Text(act.title)
-                .font(.system(size: 16, weight: act.role == .cancel || act.role == .highlightedCancel ? .semibold : .regular))
+                .font(AppTypography.body.weight(act.role == .cancel || act.role == .highlightedCancel ? .semibold : .regular))
                 .foregroundStyle(color(for: act.role))
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 14)
+                .frame(minHeight: 50)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -79,6 +79,7 @@ struct FloatingTabBar: View {
         .shadow(color: AppPalette.brand.opacity(0.12), radius: 18, x: 0, y: 0)
     }
 
+    /// 图标与名称成组排列，标签随系统字号增长并保留完整朗读名称。
     @ViewBuilder
     private func tabButton(_ item: TabBarItem) -> some View {
         let isSelected = (item == selected)
@@ -92,7 +93,9 @@ struct FloatingTabBar: View {
                     .foregroundStyle(iconColor(isSelected: isSelected))
                     .symbolEffect(.bounce, value: isSelected)
                 Text(lm.t(item.rawValue))
-                    .font(.system(size: 10, weight: isSelected ? .bold : .medium))
+                    .font(.caption.weight(isSelected ? .semibold : .regular))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
                     .foregroundStyle(iconColor(isSelected: isSelected))
             }
             .frame(maxWidth: .infinity)
@@ -112,13 +115,14 @@ struct FloatingTabBar: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.7), value: isSelected)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(lm.t(item.rawValue))
         .keyboardShortcut(KeyEquivalent(Character(String((TabBarItem.allCases.firstIndex(of: item) ?? 0) + 1))), modifiers: .command)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// 选中态在彩色 brand 渐变上始终用白色；未选中用 .secondary 自动适配明暗
+    /// 浅橙色选中背景使用深色文字，未选中项跟随系统文字颜色。
     private func iconColor(isSelected: Bool) -> Color {
-        if isSelected { return .white }
+        if isSelected { return .black.opacity(0.85) }
         return Color.secondary
     }
 }
